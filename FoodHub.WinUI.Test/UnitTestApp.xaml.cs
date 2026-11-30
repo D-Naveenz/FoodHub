@@ -31,6 +31,9 @@ namespace FoodHub.WinUI.Test
         public UnitTestApp()
         {
             InitializeComponent();
+            // Native layout failures can arrive after an awaited UI test returns.
+            // Keep the failure fatal, but include its message in CLI test output.
+            UnhandledException += (_, args) => Console.Error.WriteLine($"Unhandled WinUI test error: {args.Message}\n{args.Exception}");
         }
 
         /// <summary>

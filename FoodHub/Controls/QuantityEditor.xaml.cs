@@ -103,8 +103,6 @@ public sealed partial class QuantityEditor : UserControl
         if (IsLoaded) AddButton.Focus(FocusState.Programmatic);
     }
     private void QuantityChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => DraftChanged?.Invoke(this, EventArgs.Empty);
-    private void Minus_Click(object sender, RoutedEventArgs e) => QuantityBox.Value = Math.Max(0, DraftQuantity - 1);
-    private void Plus_Click(object sender, RoutedEventArgs e) => QuantityBox.Value = Math.Min(short.MaxValue, DraftQuantity + 1);
 
     /// <summary>Measures both presentations before morphing, while a bounded height animation reflows the surrounding layout.</summary>
     private async Task SetExpandedAsync(bool expanded)

@@ -116,6 +116,14 @@ QuantityEditor pairs Add/Edit with Confirm through TransitionHelper IDs, animate
 
 Menu projections use an ObservableCollection, explicit prepared-card rebinding and a fresh StaggeredLayout context when filtering/sorting actually changes the displayed sequence. This prevents cached index/element state from retaining stale card data. Busy/feedback updates retain the current source, preserving active drafts. Individual filter-chip surfaces are opaque themed brushes while the overlay itself stays transparent.
 
+## Reusable grouped numeric controls
+
+Dhara.Extensions.WinUI.Controls now owns ControlGroup and NumberField, independent of FoodHub services. ControlGroup is a layout-only Panel that joins direct controls, shares border seams, manages end corners and cross-axis alignment, and restores original child values/bindings when detached. Stretch children share remaining space; visibility, orientation and RTL affect grouping. Child commands and selection behavior remain native.
+
+NumberField subclasses NumberBox and supplies an inline minus/input/plus template using ControlGroup. Native NumberBox owns parsing, bounds, formatting, keyboard handling, localized stepper names and automation. A dedicated TextBox template physically omits the clear button and its layout column in all placement modes. Template parts/states are maintained against the resolved WinUI 2.7.0 resources; the upstream MIT notice is included in Dhara.
+
+FoodHub's shared QuantityEditor uses NumberField with 0–32767 bounds and existing integer normalization. Drafts, Confirm/Cancel, checkout disabling, menu coordination and height/TransitionHelper animations remain application behavior. No database contracts or basket quantities changed as part of this control adaptation.
+
 ## Menu basket artwork
 
 BasketSummaryButton composes the supplied green PNG and shopping-basket SVG inside a real native Button. Live labels show total units (with singular/plural wording) and the existing currency-formatted total, including delivery when applicable. Decorative images/text are hidden from the normal automation tree; the inner button has a complete dynamic accessible name and tooltip. Pointer states adjust opacity, and system focus visuals remain enabled.

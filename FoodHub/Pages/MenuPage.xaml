@@ -10,27 +10,51 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Grid x:Name="MenuHeader" ColumnSpacing="12" RowSpacing="8" SizeChanged="Header_SizeChanged">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="MenuTitle" Text="Find your next favourite" Style="{StaticResource TitleTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-            <controls:BasketSummaryButton Grid.Column="1" x:Name="BasketButton" Click="Basket_Click" VerticalAlignment="Center" HorizontalAlignment="Right" SizeChanged="Basket_SizeChanged"/>
+            <TextBlock x:Name="MenuTitle" 
+                       Text="Find your next favourite" 
+                       Style="{StaticResource TitleTextBlockStyle}" 
+                       TextWrapping="Wrap" 
+                       VerticalAlignment="Center"/>
+            <controls:BasketSummaryButton Grid.Column="1" 
+                                          x:Name="BasketButton" 
+                                          Click="Basket_Click" 
+                                          VerticalAlignment="Center" 
+                                          HorizontalAlignment="Right" 
+                                          SizeChanged="Basket_SizeChanged"/>
         </Grid>
         <CommandBar x:Name="Toolbar" Grid.Row="1" DefaultLabelPosition="Right" SizeChanged="Toolbar_SizeChanged">
             <!-- Left Side: TextBox + Extra Buttons -->
             <CommandBar.Content>
-                <AutoSuggestBox x:Name="Search" Width="240" Margin="0,4" PlaceholderText="Search meals by name" QueryIcon="Find" TextChanged="Search_Changed" AutomationProperties.Name="Search menu"/>
+                <AutoSuggestBox x:Name="Search" 
+                                Width="240" 
+                                Margin="0,4" 
+                                PlaceholderText="Search meals by name" 
+                                QueryIcon="Find" 
+                                TextChanged="Search_Changed" 
+                                AutomationProperties.Name="Search menu"/>
             </CommandBar.Content>
             <!-- Right Side: Primary Commands -->
-            <AppBarButton x:Name="SortButton" Icon="Sort" Label="Sort" ToolTipService.ToolTip="Sort meals" AutomationProperties.Name="Sort meals">
+            <AppBarButton x:Name="SortButton" 
+                          Icon="Sort" 
+                          Label="Sort" 
+                          ToolTipService.ToolTip="Sort meals" 
+                          AutomationProperties.Name="Sort meals">
                 <AppBarButton.Flyout>
                     <MenuFlyout>
                         <ToggleMenuFlyoutItem x:Name="SortMenuOrder" Text="Menu order" Tag="0" Click="Sort_Click"/>
                         <ToggleMenuFlyoutItem x:Name="SortName" Text="Name" Tag="1" Click="Sort_Click"/>
-                        <ToggleMenuFlyoutItem x:Name="SortPriceAscending" Text="Price: low to high" Tag="2" Click="Sort_Click"/>
-                        <ToggleMenuFlyoutItem x:Name="SortPriceDescending" Text="Price: high to low" Tag="3" Click="Sort_Click"/>
+                        <MenuFlyoutSubItem Text="Sort by">
+                            <ToggleMenuFlyoutItem x:Name="SortPriceAscending" Text="Low to high" Tag="2" Click="Sort_Click"/>
+                            <ToggleMenuFlyoutItem x:Name="SortPriceDescending" Text="High to low" Tag="3" Click="Sort_Click"/>
+                        </MenuFlyoutSubItem>
                     </MenuFlyout>
                 </AppBarButton.Flyout>
             </AppBarButton>
@@ -51,7 +75,9 @@
                             <toolkit:StaggeredLayout DesiredColumnWidth="260" ColumnSpacing="12" RowSpacing="12" ItemsStretch="Fill"/>
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
-                            <DataTemplate><controls:MealCard/></DataTemplate>
+                            <DataTemplate>
+                                <controls:MealCard/>
+                            </DataTemplate>
                         </ItemsRepeater.ItemTemplate>
                     </ItemsRepeater>
                 </StackPanel>

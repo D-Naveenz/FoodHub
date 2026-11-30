@@ -1,5 +1,19 @@
 # Verification record
 
+## Dhara grouped controls and NumberField — 2026-11-30
+
+Added ControlGroup and NumberField in Dhara and replaced FoodHub's shared quantity row. The numeric TextBox template omits DeleteButton, its visual states and its column; native NumberBox still owns numeric behavior. Templates include the upstream MIT notice. No packages, schema, SQL contracts, seeded rows or supplied artwork changed. Existing MenuPage XAML edits were preserved.
+
+Automated checks: x64 solution builds in unpackaged and default packaged configurations passed with zero warnings/errors. The unpackaged full suite passed: 116 total, 111 passed, 5 skipped, process exit 0. Three new dispatcher tests cover mixed-control corners/seams, finite stretch sizing, vertical/RTL/visibility changes, binding and alignment restoration, native template discovery, stepper automation, bounds/disabled behavior, empty values, decimal formatting, invalid input, expressions, two-way value binding, all placement modes, no clear-button column, and template reapplication. Four SQL tests require an isolated test connection and one storage check requires a packaged run; neither was substituted with FoodHub_Dev. Added fatal native-error logging to the test host because deferred XAML failures must remain visible after a test returns.
+
+Runtime findings fixed during verification: inherited NumberBox resource lookup required an explicit Dhara style URI; native private stepper styles needed to accompany the adapted template; retained old input parts required releasing their single-parent InputScope before reapplication. Group-owned template-child radii now come only from ControlGroup, avoiding competing TemplateBindings during unload. The local code-only graph was refreshed.
+
+Observed through the computer-use skill in the newly built unpackaged dark-theme app: menu editor expansion, centered numeric text without a clear icon/gap, mouse increment, keyboard decrement, Confirm updating the shared basket to 1 item / LKR 1,500.00, Cancel discarding a zero draft while retaining that basket, and Confirm zero restoring 0 items / LKR 0.00. Repeated opening/closing of the editor worked without a navigation click. The registered AppX instance was older; the verification instance was launched directly from the new output and closed afterward.
+
+After aligning the stock transparent stepper brushes with native TextControl surface/border resources, the final unpackaged solution build again passed with zero warnings/errors and the full suite again passed (111 passed, 5 skipped, exit 0). Reopened that final executable and visually checked the joined inline field, centered value and absence of a clear button, then closed the verification instance.
+
+Remaining manual checks: light/high-contrast appearance, actual system text scaling, screen-reader announcements, held-repeat buttons, full keyboard tab/focus traversal, resize and mixed horizontal/vertical examples, details/Basket editing, scrolling/recycling an expanded editor, disabled system animations, and fresh MSIX deployment. Automated native-control checks do not establish those visual/runtime results. Full-repository diff checking reports pre-existing trailing whitespace in the preserved MenuPage edits; changed files for this slice were checked separately.
+
 ## Custom green basket button — 2026-11-27
 
 Added BasketSummaryButton to the Menu header, composing the unchanged green-button.png and shopping-basket.svg assets. Count and total appear on two live lines in the green bar, with the SVG centered in the white circle. The native Button retains activation/focus support, a complete accessible name and tooltip; decorative children use Raw automation visibility. The header can reflow, and caption-driven sizing preserves the artwork proportions for longer labels. High contrast uses native styling and system colors. The SVG is explicitly included in packaged/unpackaged content.

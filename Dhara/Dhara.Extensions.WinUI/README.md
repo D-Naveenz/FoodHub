@@ -4,6 +4,29 @@ Reusable WinUI 3 infrastructure extracted from a working desktop application. Th
 
 The library targets `net10.0-windows10.0.26100.0` with a minimum Windows version of 17763. It references Microsoft.Extensions.Hosting 10.0.0 and Windows App SDK. The executable remains responsible for WinUI runtime deployment and generated startup. The library has no FoodHub or database dependencies and makes no trimming-compatibility claim.
 
+## Joined controls and numeric entry
+
+Use `Dhara.Extensions.WinUI.Controls`. `ControlGroup` is a non-selecting layout panel: its direct children retain their commands, focus and native interaction states. Supported joined children are Button/RepeatButton/ToggleButton, TextBox and NumberBox (including NumberField). Other UIElements participate in layout without corner or border adaptation. Give groups an `AutomationProperties.Name` describing their purpose.
+
+```xml
+<dhara:ControlGroup Orientation="Horizontal" AutomationProperties.Name="Search actions">
+    <TextBox dhara:ControlGroup.IsStretch="True" PlaceholderText="Search" />
+    <Button Content="Search" />
+</dhara:ControlGroup>
+<dhara:NumberField Header="Amount" Value="5" Minimum="0" Maximum="100"
+                   SmallChange="0.5" Width="200" />
+```
+
+Declare `xmlns:dhara="using:Dhara.Extensions.WinUI.Controls"` on the consuming XAML root and load the normal WinUI `XamlControlsResources`. NumberField's default style loads from the library's `Themes/Generic.xaml`; consumers do not merge that dictionary themselves.
+
+ControlGroup defaults to horizontal orientation and the native ControlCornerRadius resource (4 pixels when unavailable). Set `CornerRadius` for custom physical outer corners. Internal corners become square and adjoining borders overlap once; use zero child margins for continuous seams. Children share the cross-axis extent unless an explicit size constrains them. Attached `IsStretch=True` children share remaining main-axis space equally; without a finite constraint they use their desired sizes. Vertical orientation and RTL are supported. Collapsed children do not occupy a position. The panel does not wrap, select items or add a keyboard stop.
+
+While joined, the group owns child corner radii and cross-axis alignment, and raises focused children above their neighbors. Original local values and ordinary Binding expressions are restored on removal/unload. Avoid simultaneously driving these group-owned properties from application code or compiled x:Bind; use the group's corner radius instead. Explicit styles, commands and other bindings are retained. Custom templates must honor their control's CornerRadius and BorderThickness to join visually.
+
+NumberField derives from native NumberBox, retaining double Value (NaN means empty), ValueChanged, bounds, SmallChange/LargeChange, formatting, validation, headers/descriptions, expressions, keyboard stepping and the native automation peer. Its default Inline mode puts minus and plus at opposite ends. Hidden and Compact retain their native behavior. The internal TextBox template contains no DeleteButton, no clear-button column, and no clear-button visual states. Backspace/Delete and text selection remain available. Applications own domain rules such as integer quantities and deferred confirmation.
+
+The input and NumberBox templates are adapted from the resolved WinUI 2.7.0 resources, with Microsoft's MIT notice in `ThirdPartyNotices/WinUI-MIT.txt`. When upgrading Windows App SDK, compare native part names and visual states against these templates and rerun GroupedControlTests. Keep InputBox, UpSpinButton, DownSpinButton and popup parts in the NumberField template's namescope so native handlers continue to work. Theme resources provide light/dark, disabled and high-contrast colors without another dependency.
+
 ## Hosting an existing Application
 
 Use `Dhara.Extensions.WinUI.Hosting`. Keep the template-generated WinUI entry point and derive your App from `Microsoft.UI.Xaml.Application`. WinUI constructs App; do not register another Application for DI to instantiate. No custom App interface or base class is required.
