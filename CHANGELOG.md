@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-11-30
+
+- Added menu browsing, staged basket quantities, delivery checkout, saved receipts, order history and simulated tracking/cancellation.
+- Added compact menu filters, naturally sized meal cards, and reusable grouped controls and numeric quantity editing.
+- Improved basket artwork with an outlined icon, labeled quantity/price columns and seamless three-slice horizontal expansion.
+- Added theme-aware acrylic category chips and corrected bounded page alignment in wide windows.
+
+Release metadata is 0.3.0; application Windows package, assembly and file versions are 0.3.0.0.
+
 ## 0.2.0 — 2026-11-26
 
 - Extracted reusable WinUI hosting, lifecycle, storage, dispatcher, theme and native window helpers into Dhara.Extensions.WinUI. Core targets Windows and consumes the shared infrastructure.
