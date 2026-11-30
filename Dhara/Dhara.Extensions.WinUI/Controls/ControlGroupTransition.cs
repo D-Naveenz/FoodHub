@@ -2,7 +2,7 @@ namespace Dhara.Extensions.WinUI.Controls;
 
 /// <summary>Compatibility façade over the group's shared transition engine.</summary>
 /// <remarks>New connected-state consumers should use ControlGroupPresenter. Both groups must be measured on the UI thread.</remarks>
-public sealed class ControlGroupTransition : IDisposable
+public sealed partial class ControlGroupTransition : IDisposable
 {
     private readonly ControlGroup _compact, _expanded;
     private GroupMotion? _motion;

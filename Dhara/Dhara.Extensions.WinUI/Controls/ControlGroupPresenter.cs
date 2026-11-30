@@ -7,7 +7,7 @@ namespace Dhara.Extensions.WinUI.Controls;
 
 /// <summary>Declaratively selects connected ControlGroup presentations and owns their transition lifecycle.</summary>
 [ContentProperty(Name = nameof(States))]
-public sealed class ControlGroupPresenter : Control
+public sealed partial class ControlGroupPresenter : Control
 {
     private Grid? _host;
     private ControlGroup? _current;

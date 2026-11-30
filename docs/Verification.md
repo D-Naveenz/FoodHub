@@ -283,3 +283,18 @@ Both FoodHub and FoodHub.WinUI.Test now default WindowsAppSDKSelfContained to tr
 - Unpackaged test-app build using only Platform=x64 and WindowsPackageType=None: passed, zero warnings/errors. All 43 tests passed with local SQL enabled and no WindowsAppSDKSelfContained command-line override; zero failures/skips.
 
 README now explains the default, the distinction from the .NET runtime, and clean/rebuild/redeploy steps for older output. No runtime installation, package registration change, database change, or exception-swallowing workaround was used for this fix. Local Graphify output was refreshed and remains ignored.
+
+
+## Basket, category and page polish — 2026-11-30
+
+Implemented the outlined SVG basket, two-column quantity/currency summary, theme-bound acrylic category surfaces with symmetric text spacing, and left-anchored bounded page layouts. Existing staged Dhara changes, the green PNG/XCF work and the basket icon placement were preserved. Concurrent MenuPage XAML formatting was retained. Comments describing the old opaque chips and two-line summary were updated to match the new behavior.
+
+- x64 solution build (`dotnet build FoodHub.slnx -p:Platform=x64 --no-restore --disable-build-servers`): passed with zero warnings/errors. The unpackaged application build also passed with zero warnings/errors after correcting the Toolkit style resource lookup found during runtime verification.
+- Actual updated unpackaged executable: Menu loaded all four categories and fictional meals. Inspected the outlined icon at normal size and after summary growth, with no visible SVG clipping. A first launch through the app helper opened the registered older package; verification was repeated against the explicit rebuilt unpackaged executable.
+- Confirmed empty summary (0 / LKR 0.00), a single unit (1 / LKR 1,500.00, including 250.00 delivery), and 32,767 units (LKR 40,959,000.00). The long quantity and amount expanded the artwork without truncation. Numeric text was committed with Enter before Confirm; the native stepper also worked.
+- Inspected category spacing and surfaces in Light and System appearance (Windows currently dark). Used pointer selection and Right/Space keyboard navigation to select categories; native focus and selected text remained visible. The original Use system setting preference was restored. Theme changes were made through Settings, so this is not evidence of a system theme switch while the same MenuPage instance remained open.
+- Basket remained left aligned with navigation expanded and collapsed in a maximized window, and at a narrower approximately 643-pixel window. Settings also remained left aligned. At the narrow width, the large summary moved beneath the Menu title, remained untrimmed, and toolbar overflow remained available.
+- The verification app was closed, discarding only the temporary guest basket created for these checks. No order placement, account changes, database reset, migration or seeding was performed.
+- Updated XAML/SVG passed XML parsing checks. Local Graphify was refreshed with code-only extraction and no clustering/cloud calls; generated output remains ignored.
+
+Remaining manual checks for this slice: increased Windows text scaling, high contrast, transparency disabled, a system theme change while Menu stays open, category wrapping with long category names, and the authenticated Checkout/Confirmation/Orders/Order Details layouts. Those ordering layouts share the verified capped-star-column structure but were not claimed as a complete authenticated GUI run. No new tests were added for this presentation-only change.

@@ -1,8 +1,14 @@
 <Page x:Class="FoodHub.Pages.ConfirmationPage" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:controls="using:FoodHub.Controls">
-    <ScrollViewer>
-        <StackPanel Padding="32" Spacing="20" MaxWidth="1000" HorizontalAlignment="Stretch">
-            <TextBlock Text="Order confirmed" Style="{StaticResource TitleTextBlockStyle}"/>
-            <controls:OrderReceiptView x:Name="ReceiptView"/>
-        </StackPanel>
+    <ScrollViewer HorizontalContentAlignment="Stretch" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+        <!-- A capped star column stretches up to the reading width and stays anchored at the left. -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1000"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Padding="32" Spacing="20">
+                <TextBlock Text="Order confirmed" Style="{StaticResource TitleTextBlockStyle}"/>
+                <controls:OrderReceiptView x:Name="ReceiptView"/>
+            </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

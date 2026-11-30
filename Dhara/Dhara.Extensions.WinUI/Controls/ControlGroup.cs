@@ -26,7 +26,7 @@ public enum GroupTransitionMode
 /// <summary>Joins controls, animates live changes and participates in connected presentations.</summary>
 /// <remarks>Children is logical: removed visuals remain noninteractive until their fold finishes.</remarks>
 [ContentProperty(Name = nameof(Children))]
-public sealed class ControlGroup : Control
+public sealed partial class ControlGroup : Control
 {
     private ControlGroupLayoutPanel? _panel;
     private readonly Dictionary<UIElement, long> _visibilityTokens = new();

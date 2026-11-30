@@ -3,6 +3,40 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
       xmlns:controls="using:FoodHub.Controls">
+    <Page.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <!-- In-app acrylic blurs cards behind the chips; Windows owns transparency fallbacks. -->
+                    <AcrylicBrush x:Key="TokenItemBackground" TintColor="#202020" TintOpacity="0.78" FallbackColor="#292929"/>
+                    <AcrylicBrush x:Key="TokenItemBackgroundPointerOver" TintColor="#383838" TintOpacity="0.84" FallbackColor="#383838"/>
+                    <AcrylicBrush x:Key="TokenItemBackgroundPressed" TintColor="#484848" TintOpacity="0.90" FallbackColor="#484848"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Light">
+                    <AcrylicBrush x:Key="TokenItemBackground" TintColor="#F3F3F3" TintOpacity="0.78" FallbackColor="#F3F3F3"/>
+                    <AcrylicBrush x:Key="TokenItemBackgroundPointerOver" TintColor="#E4E4E4" TintOpacity="0.84" FallbackColor="#E4E4E4"/>
+                    <AcrylicBrush x:Key="TokenItemBackgroundPressed" TintColor="#D5D5D5" TintOpacity="0.90" FallbackColor="#D5D5D5"/>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="TokenItemBackground" Color="{ThemeResource SystemColorButtonFaceColor}"/>
+                    <SolidColorBrush x:Key="TokenItemBackgroundPointerOver" Color="{ThemeResource SystemColorButtonFaceColor}"/>
+                    <SolidColorBrush x:Key="TokenItemBackgroundPressed" Color="{ThemeResource SystemColorHighlightColor}"/>
+                    <SolidColorBrush x:Key="TokenItemForegroundPointerOver" Color="{ThemeResource SystemColorHighlightTextColor}"/>
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <!-- Leave Template unset so the control's theme style supplies its native template.
+                 DefaultTokenItemStyle is private to the Toolkit theme dictionary, not a page resource. -->
+            <Style x:Key="CategoryTokenStyle" TargetType="toolkit:TokenItem">
+                <Setter Property="Background" Value="{ThemeResource TokenItemBackground}"/>
+                <Setter Property="Padding" Value="12,5"/>
+                <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <Setter Property="IsRemoveable" Value="False"/>
+                <!-- The native template collapses its remove button without reserving a column.
+                     TextBlock content is supplied by CreateCategoryToken to avoid optical side-bearing trimming. -->
+            </Style>
+        </ResourceDictionary>
+    </Page.Resources>
     <Grid Padding="24,16,24,0" RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -58,12 +92,22 @@
                     </MenuFlyout>
                 </AppBarButton.Flyout>
             </AppBarButton>
-            <AppBarToggleButton x:Name="AvailableOnly" Icon="Filter" Label="Available only" Click="Availability_Click" ToolTipService.ToolTip="Show available meals only" AutomationProperties.Name="Show available meals only"/>
+            <AppBarToggleButton x:Name="AvailableOnly" 
+                                Icon="Filter" 
+                                Label="Available only" 
+                                Click="Availability_Click" 
+                                ToolTipService.ToolTip="Show available meals only" 
+                                AutomationProperties.Name="Show available meals only"/>
             <AppBarButton Icon="Refresh" Label="Refresh" Click="Refresh_Click" ToolTipService.ToolTip="Refresh menu"/>
         </CommandBar>
         <Grid Grid.Row="2">
             <!-- The inset is inside the scrolling content: it disappears as cards pass behind the floating chips. -->
-            <ScrollViewer x:Name="MenuScroll" HorizontalScrollBarVisibility="Disabled" HorizontalScrollMode="Disabled" VerticalScrollBarVisibility="Auto" VerticalScrollMode="Auto" IsHorizontalRailEnabled="False">
+            <ScrollViewer x:Name="MenuScroll" 
+                          HorizontalScrollBarVisibility="Disabled" 
+                          HorizontalScrollMode="Disabled" 
+                          VerticalScrollBarVisibility="Auto" 
+                          VerticalScrollMode="Auto" 
+                          IsHorizontalRailEnabled="False">
                 <StackPanel x:Name="ScrollContent" Spacing="12" Padding="0,56,0,20">
                     <StackPanel x:Name="FeedbackPanel" Spacing="8" Visibility="Collapsed">
                         <ProgressBar x:Name="BusyProgress" IsIndeterminate="True" Visibility="Collapsed"/>
@@ -83,7 +127,17 @@
                 </StackPanel>
             </ScrollViewer>
             <!-- A transparent, content-sized overlay leaves the rest of the viewport hit-testable. -->
-            <toolkit:TokenView x:Name="Categories" Canvas.ZIndex="10" Margin="0,4,16,0" VerticalAlignment="Top" HorizontalAlignment="Left" SelectionMode="Single" CanRemoveTokens="False" IsWrapped="True" SelectionChanged="Category_Changed" SizeChanged="Categories_SizeChanged" AutomationProperties.Name="Menu categories"/>
+            <toolkit:TokenView x:Name="Categories" 
+                               Canvas.ZIndex="10" 
+                               Margin="0,4,16,0" 
+                               VerticalAlignment="Top" 
+                               HorizontalAlignment="Left" 
+                               SelectionMode="Single" 
+                               CanRemoveTokens="False" 
+                               IsWrapped="True" 
+                               SelectionChanged="Category_Changed" 
+                               SizeChanged="Categories_SizeChanged" 
+                               AutomationProperties.Name="Menu categories"/>
         </Grid>
     </Grid>
 </Page>

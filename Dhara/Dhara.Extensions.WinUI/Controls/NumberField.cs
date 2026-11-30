@@ -4,7 +4,7 @@ namespace Dhara.Extensions.WinUI.Controls;
 
 /// <summary>A native NumberBox with joined decrement, editable value, and increment controls and no text-clear button.</summary>
 /// <remarks>Numeric parsing, validation, keyboard input, formatting, and automation remain owned by NumberBox.</remarks>
-public sealed class NumberField : NumberBox
+public sealed partial class NumberField : NumberBox
 {
     private TextBox? _input;
 

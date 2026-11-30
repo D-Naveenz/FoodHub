@@ -7,14 +7,15 @@ using Windows.UI.ViewManagement;
 
 namespace FoodHub.Controls;
 
-/// <summary>Native basket action composed from the supplied green artwork, icon and live two-line summary.</summary>
+/// <summary>Native basket action with supplied artwork and labeled quantity and currency columns.</summary>
 public sealed partial class BasketSummaryButton : UserControl
 {
     private readonly AccessibilitySettings _accessibility = new();
     private readonly UISettings _uiSettings = new();
     private bool _sizing;
     private int _quantity;
-    private string _total = "LKR 0.00";
+    private decimal _total;
+    private string _currency = "LKR";
 
     /// <summary>Raised when the native button is activated with pointer, keyboard or assistive technology.</summary>
     public event RoutedEventHandler? Click;
@@ -31,17 +32,24 @@ public sealed partial class BasketSummaryButton : UserControl
 
     /// <summary>Updates visible labels and the accessible action name without replacing the button's content tree.</summary>
     /// <param name="quantity">Total confirmed units in the basket.</param>
-    /// <param name="formattedTotal">The existing store-currency total, including the applicable delivery fee.</param>
-    public void SetSummary(int quantity, string formattedTotal)
+    /// <param name="total">The store-currency total, including the applicable delivery fee.</param>
+    /// <param name="currency">The store currency code; null uses the demonstration default, LKR.</param>
+    public void SetSummary(int quantity, decimal total, string? currency)
     {
-        _quantity = quantity; _total = formattedTotal;
-        ItemCount.Text = quantity == 1 ? "1 item" : $"{quantity:N0} items";
-        TotalPrice.Text = formattedTotal;
-        AutomationProperties.SetName(ActionButton, $"View basket, {ItemCount.Text}, total {formattedTotal}");
-        ToolTipService.SetToolTip(ActionButton, $"View basket · {ItemCount.Text} · {formattedTotal}");
+        _quantity = quantity;
+        _total = total;
+        _currency = currency ?? "LKR";
+        ItemCount.Text = $"{quantity:N0}";
+        CurrencyLabel.Text = _currency;
+        TotalPrice.Text = $"{total:N2}";
+        var itemDescription = quantity == 1 ? "1 item" : $"{quantity:N0} items";
+        var formattedTotal = $"{_currency} {total:N2}";
+        AutomationProperties.SetName(ActionButton, $"View basket, {itemDescription}, total {formattedTotal}");
+        ToolTipService.SetToolTip(ActionButton, $"View basket · {itemDescription} · {formattedTotal}");
         UpdateSize();
     }
 
+    /// <summary>Marshals Windows color notifications back to the loaded control's UI thread.</summary>
     private void ColorsChanged(UISettings sender, object args) => DispatcherQueue.TryEnqueue(() =>
     {
         if (IsLoaded) ApplyAppearance();
@@ -53,24 +61,24 @@ public sealed partial class BasketSummaryButton : UserControl
         var highContrast = _accessibility.HighContrast;
         ActionButton.Style = highContrast ? null : (Style)Resources["ArtworkButtonStyle"];
         BaseImage.Visibility = BasketImage.Visibility = highContrast ? Visibility.Collapsed : Visibility.Visible;
-        if (highContrast)
+        foreach (var label in new[] { ItemsLabel, ItemCount, CurrencyLabel, TotalPrice })
         {
-            ItemCount.ClearValue(TextBlock.ForegroundProperty); TotalPrice.ClearValue(TextBlock.ForegroundProperty);
+            if (highContrast) label.ClearValue(TextBlock.ForegroundProperty);
+            else label.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 16, 16));
         }
-        else
-        {
-            var ink = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 16, 16, 16));
-            ItemCount.Foreground = TotalPrice.Foreground = ink;
-        }
-        SetSummary(_quantity, _total);
+        // System text colors remain readable when the decorative green surface is removed.
+        Divider.Background = highContrast ? (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"]
+            : new SolidColorBrush(Windows.UI.Color.FromArgb(255, 56, 131, 45));
+        SetSummary(_quantity, _total, _currency);
     }
 
+    /// <summary>Remeasures the artwork when a value, currency label or Windows text scale changes.</summary>
     private void Caption_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateSize();
 
     /// <summary>Grows proportionally for long totals/text scaling, preserving the circle and leaving both labels untrimmed.</summary>
     private void UpdateSize()
     {
-        if (_sizing || Artwork is null || ItemCount is null || TotalPrice is null) return;
+        if (_sizing || Artwork is null || CountColumn is null || PriceColumn is null) return;
         _sizing = true;
         try
         {
@@ -79,13 +87,13 @@ public sealed partial class BasketSummaryButton : UserControl
                 Artwork.Width = Artwork.Height = double.NaN; Caption.Margin = new Thickness(4);
                 return;
             }
-            // Measure the text independently from the existing bar width; never shrink or ellipsize a price to fit.
-            ItemCount.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            TotalPrice.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            var captionWidth = Math.Max(ItemCount.DesiredSize.Width, TotalPrice.DesiredSize.Width);
-            var captionHeight = ItemCount.DesiredSize.Height + TotalPrice.DesiredSize.Height;
+            // Measure both complete columns independently of the bar, including labels at the current text scale.
+            CountColumn.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            PriceColumn.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            var captionWidth = CountColumn.DesiredSize.Width + PriceColumn.DesiredSize.Width + 18;
+            var captionHeight = Math.Max(CountColumn.DesiredSize.Height, PriceColumn.DesiredSize.Height);
             const double aspect = 1176.0 / 401.0;
-            var width = Math.Ceiling(Math.Max(212, Math.Max(captionWidth / 0.58, captionHeight / 0.52 * aspect)));
+            var width = Math.Ceiling(Math.Max(260, Math.Max(captionWidth / 0.58, captionHeight / 0.52 * aspect)));
             var height = width / aspect;
             Artwork.Width = width; Artwork.Height = height;
             Caption.Margin = new Thickness(width * 0.37, 0, width * 0.05, 0);
@@ -95,5 +103,6 @@ public sealed partial class BasketSummaryButton : UserControl
         finally { _sizing = false; }
     }
 
+    /// <summary>Forwards the real button's accessible activation to the containing page.</summary>
     private void Action_Click(object sender, RoutedEventArgs e) => Click?.Invoke(this, e);
 }

@@ -4,6 +4,7 @@ using FoodHub.Core.Services;
 using FoodHub.Services;
 using FoodHub.ViewModels;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
@@ -58,16 +59,33 @@ public sealed partial class MenuPage : Page
     private void BindCategories()
     {
         _binding = true; Categories.Items.Clear();
-        // Chips need an opaque surface because pale food photos can pass directly behind them.
-        var chipBackground = (Brush)Application.Current.Resources["SolidBackgroundFillColorSecondaryBrush"];
-        var all = new TokenItem { Content = "All", Background = chipBackground }; Categories.Items.Add(all);
+        // A page-local style keeps acrylic and its fallback bound to the active theme, including after a switch.
+        var all = CreateCategoryToken("All", null); Categories.Items.Add(all);
         object selected = all;
         foreach (var category in _viewModel.Categories)
         {
-            var token = new TokenItem { Content = category.Name, Tag = category.Id, Background = chipBackground }; Categories.Items.Add(token);
+            var token = CreateCategoryToken(category.Name, category.Id); Categories.Items.Add(token);
             if (_viewModel.Browse.Category == category.Id) selected = token;
         }
         Categories.SelectedItem = selected; _binding = false;
+    }
+
+    /// <summary>Creates a centered, non-removable category while retaining native token selection and focus.</summary>
+    /// <param name="name">The visible and accessible category name.</param>
+    /// <param name="categoryId">The catalogue category, or null for all meals.</param>
+    /// <returns>A themed native token whose text uses equal typographic side spacing.</returns>
+    private TokenItem CreateCategoryToken(string name, int? categoryId)
+    {
+        // TokenItem's native presenter trims side bearings for string content and does not bind ContentTemplate.
+        // An explicit TextBlock keeps its full text metrics while inheriting native selected/disabled foregrounds.
+        var token = new TokenItem
+        {
+            Content = new TextBlock { Text = name, TextAlignment = TextAlignment.Center, OpticalMarginAlignment = OpticalMarginAlignment.None },
+            Tag = categoryId,
+            Style = (Style)Resources["CategoryTokenStyle"]
+        };
+        AutomationProperties.SetName(token, name);
+        return token;
     }
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
@@ -96,7 +114,7 @@ public sealed partial class MenuPage : Page
     }
     private void BasketChanged(object? sender, PropertyChangedEventArgs e)
     {
-        BasketButton.SetSummary(_basket.Count, MenuImages.Money(_basket.Total, _basket.Prices?.Currency));
+        BasketButton.SetSummary(_basket.Count, _basket.Total, _basket.Prices?.Currency);
         UpdateHeaderLayout();
     }
     private void Header_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateHeaderLayout();
@@ -105,7 +123,7 @@ public sealed partial class MenuPage : Page
     private void UpdateHeaderLayout()
     {
         if (MenuHeader is null || BasketButton is null || MenuTitle is null || MenuHeader.ActualWidth <= 0) return;
-        var basketWidth = Math.Max(212, BasketButton.ActualWidth);
+        var basketWidth = Math.Max(260, BasketButton.ActualWidth);
         var stacked = MenuHeader.ActualWidth < basketWidth + 252;
         Grid.SetRow(BasketButton, stacked ? 1 : 0);
         Grid.SetColumn(BasketButton, stacked ? 0 : 1);

@@ -10,7 +10,7 @@ namespace Dhara.Extensions.WinUI.Controls;
 
 /// <summary>Joins direct control children into a horizontal or vertical strip with shared border seams.</summary>
 /// <remarks>The group temporarily owns child corner radii and cross-axis alignment. Removed children regain their original values and bindings.</remarks>
-public sealed class ControlGroupLayoutPanel : Panel
+public sealed partial class ControlGroupLayoutPanel : Panel
 {
     private readonly Dictionary<Control, ChildState> _managed = new();
     internal ControlGroup? Owner { get; set; }

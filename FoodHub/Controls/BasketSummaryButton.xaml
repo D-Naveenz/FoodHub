@@ -35,15 +35,28 @@
         </Style>
     </UserControl.Resources>
     <Button x:Name="ActionButton" Style="{StaticResource ArtworkButtonStyle}" Click="Action_Click" AutomationProperties.Name="View basket" VerticalAlignment="Center">
-        <Grid x:Name="Artwork" Width="212" Height="72">
+        <Grid x:Name="Artwork" Width="260" Height="89">
             <Image x:Name="BaseImage" Source="ms-appx:///Assets/UI/green-button.png" Stretch="Uniform" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
             <Image x:Name="BasketImage" Width="36" Height="36" Margin="18,18,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Stretch="Uniform" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                 <Image.Source><SvgImageSource UriSource="ms-appx:///Assets/UI/shopping-basket.svg"/></Image.Source>
             </Image>
-            <StackPanel x:Name="Caption" Margin="78,0,10,0" VerticalAlignment="Center" Spacing="0">
-                <TextBlock x:Name="ItemCount" Text="0 items" FontSize="13" FontWeight="SemiBold" Foreground="#101010" HorizontalAlignment="Center" SizeChanged="Caption_SizeChanged" AutomationProperties.AccessibilityView="Raw"/>
-                <TextBlock x:Name="TotalPrice" Text="LKR 0.00" FontSize="13" FontWeight="SemiBold" Foreground="#101010" HorizontalAlignment="Center" SizeChanged="Caption_SizeChanged" AutomationProperties.AccessibilityView="Raw"/>
-            </StackPanel>
+            <!-- Labels and values have separate columns so the total remains easy to scan. -->
+            <Grid x:Name="Caption" Margin="96,0,13,0" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel x:Name="CountColumn" VerticalAlignment="Center">
+                    <TextBlock x:Name="ItemsLabel" Text="Items" FontSize="11" Foreground="#101010" HorizontalAlignment="Center" SizeChanged="Caption_SizeChanged" AutomationProperties.AccessibilityView="Raw"/>
+                    <TextBlock x:Name="ItemCount" Text="0" FontSize="22" FontWeight="SemiBold" Foreground="#101010" HorizontalAlignment="Center" SizeChanged="Caption_SizeChanged" AutomationProperties.AccessibilityView="Raw"/>
+                </StackPanel>
+                <Border x:Name="Divider" Grid.Column="1" Width="2" Margin="8,2" Background="#38832D" CornerRadius="1"/>
+                <StackPanel x:Name="PriceColumn" Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock x:Name="CurrencyLabel" Text="LKR" FontSize="11" Foreground="#101010" SizeChanged="Caption_SizeChanged" AutomationProperties.AccessibilityView="Raw"/>
+                    <TextBlock x:Name="TotalPrice" Text="0.00" FontSize="22" FontWeight="SemiBold" Foreground="#101010" SizeChanged="Caption_SizeChanged" AutomationProperties.AccessibilityView="Raw"/>
+                </StackPanel>
+            </Grid>
         </Grid>
     </Button>
 </UserControl>
