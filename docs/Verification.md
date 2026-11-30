@@ -298,3 +298,26 @@ Implemented the outlined SVG basket, two-column quantity/currency summary, theme
 - Updated XAML/SVG passed XML parsing checks. Local Graphify was refreshed with code-only extraction and no clustering/cloud calls; generated output remains ignored.
 
 Remaining manual checks for this slice: increased Windows text scaling, high contrast, transparency disabled, a system theme change while Menu stays open, category wrapping with long category names, and the authenticated Checkout/Confirmation/Orders/Order Details layouts. Those ordering layouts share the verified capped-star-column structure but were not claimed as a complete authenticated GUI run. No new tests were added for this presentation-only change.
+
+
+## Three-slice basket expansion — 2026-11-30
+
+Replaced width-driven uniform scaling with three XAML image slices. Long numbers extend only the center gradient; the normal circle, icon and rounded end retain their size. Caption height can still enlarge the artwork for increased Windows text size. The original PNG/XCF, summary API, accessible button behavior, high-contrast fallback and earlier filter/page changes remain. The previous proportional-sizing comment was updated to explain the new height/width behavior.
+
+- x64 solution build and x64 unpackaged application build: both passed with zero warnings/errors using `--no-restore --disable-build-servers`.
+- Ran `./scripts/Export-BasketButtonSlices.ps1` twice: all three output SHA256 hashes matched. The script validates source dimensions and gradient boundaries before writing. Separately compared all 280,299 pixels of the source stretch region (columns 401–1099): every pixel matched the one-column gradient strip. The original PNG/XCF have no Git changes.
+- Actual rebuilt unpackaged app, current System/Dark appearance: inspected empty, single-item (LKR 1,500.00) and 32,767-item (LKR 40,959,000.00) summaries. The long summary widened while its height, circle and icon remained visually unchanged. No visible slice seams or clipped labels at the current display scaling.
+- Checked normal, maximized and approximately 643-pixel window widths. At the narrow width the summary moved below the title, retained its full amount and kept the same circle size. Live basket updates remained functional.
+- Closed the verification app, discarding the temporary guest basket. No orders, account changes, database setup or Windows appearance/scaling settings were changed. No new dependencies or custom graphics APIs were introduced.
+- XAML XML parsing and `git diff --check` passed. Local code-only Graphify extraction was refreshed without clustering/cloud calls; generated output remains ignored.
+
+Remaining manual verification for this follow-up: other monitor DPI/display scaling, increased Windows text size, Light appearance, high contrast, and keyboard activation. These were preserved in code but were not claimed as new runtime checks during this slice. No new automated tests were added for this presentation-only change.
+
+
+### Slice-join seam correction — 2026-11-30
+
+The supplied screenshot exposed a one-pixel dark green line at the circle-to-strip join despite matching source colors. The center strip now renders first and overlaps one effective pixel underneath each cap, covering fractional-pixel sampling gaps without changing the cap bounds, button size or source assets. The drawing-order comment explains this correction.
+
+- x64 solution build with `WindowsPackageType=None`, `--no-restore` and `--disable-build-servers`: passed with zero warnings/errors.
+- Launched the rebuilt unpackaged app, opened Menu, and inspected the empty basket button plus a close-up of its captured image: no visible vertical line at either join at the current display scaling. Closed the verification app afterward.
+- `git diff --check` passed. Existing staged changes were retained; only the seam correction and related documentation were added on top. Local code-only Graphify output was refreshed and remains ignored. Other monitor DPI, hover/pressed states and accessibility settings were not re-exercised for this small correction.

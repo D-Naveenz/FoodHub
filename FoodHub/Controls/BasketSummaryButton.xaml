@@ -36,7 +36,20 @@
     </UserControl.Resources>
     <Button x:Name="ActionButton" Style="{StaticResource ArtworkButtonStyle}" Click="Action_Click" AutomationProperties.Name="View basket" VerticalAlignment="Center">
         <Grid x:Name="Artwork" Width="260" Height="89">
-            <Image x:Name="BaseImage" Source="ms-appx:///Assets/UI/green-button.png" Stretch="Uniform" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw"/>
+            <!-- Only the middle gradient stretches horizontally. Both ends follow height,
+                 keeping the circle and rounded end unchanged when the numbers get wider. -->
+            <Grid x:Name="ArtworkBackground" IsHitTestVisible="False" UseLayoutRounding="False" AutomationProperties.AccessibilityView="Raw">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="LeftCapColumn" Width="89"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition x:Name="RightCapColumn" Width="17"/>
+                </Grid.ColumnDefinitions>
+                <!-- Draw the strip first and underneath both caps. Fractional DPI positions can
+                     otherwise expose a one-pixel gap between separately sampled image edges. -->
+                <Image Grid.Column="1" Margin="-1,0,-1,0" Source="ms-appx:///Assets/UI/green-button-center.png" Stretch="Fill" AutomationProperties.AccessibilityView="Raw"/>
+                <Image Source="ms-appx:///Assets/UI/green-button-left.png" Stretch="Fill" AutomationProperties.AccessibilityView="Raw"/>
+                <Image Grid.Column="2" Source="ms-appx:///Assets/UI/green-button-right.png" Stretch="Fill" AutomationProperties.AccessibilityView="Raw"/>
+            </Grid>
             <Image x:Name="BasketImage" Width="36" Height="36" Margin="18,18,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Stretch="Uniform" IsHitTestVisible="False" AutomationProperties.AccessibilityView="Raw">
                 <Image.Source><SvgImageSource UriSource="ms-appx:///Assets/UI/shopping-basket.svg"/></Image.Source>
             </Image>

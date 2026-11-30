@@ -60,7 +60,7 @@ public sealed partial class BasketSummaryButton : UserControl
     {
         var highContrast = _accessibility.HighContrast;
         ActionButton.Style = highContrast ? null : (Style)Resources["ArtworkButtonStyle"];
-        BaseImage.Visibility = BasketImage.Visibility = highContrast ? Visibility.Collapsed : Visibility.Visible;
+        ArtworkBackground.Visibility = BasketImage.Visibility = highContrast ? Visibility.Collapsed : Visibility.Visible;
         foreach (var label in new[] { ItemsLabel, ItemCount, CurrencyLabel, TotalPrice })
         {
             if (highContrast) label.ClearValue(TextBlock.ForegroundProperty);
@@ -75,7 +75,7 @@ public sealed partial class BasketSummaryButton : UserControl
     /// <summary>Remeasures the artwork when a value, currency label or Windows text scale changes.</summary>
     private void Caption_SizeChanged(object sender, SizeChangedEventArgs e) => UpdateSize();
 
-    /// <summary>Grows proportionally for long totals/text scaling, preserving the circle and leaving both labels untrimmed.</summary>
+    /// <summary>Extends the middle strip for wider captions; only taller text can enlarge the circle and end caps.</summary>
     private void UpdateSize()
     {
         if (_sizing || Artwork is null || CountColumn is null || PriceColumn is null) return;
@@ -92,13 +92,23 @@ public sealed partial class BasketSummaryButton : UserControl
             PriceColumn.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             var captionWidth = CountColumn.DesiredSize.Width + PriceColumn.DesiredSize.Width + 18;
             var captionHeight = Math.Max(CountColumn.DesiredSize.Height, PriceColumn.DesiredSize.Height);
-            const double aspect = 1176.0 / 401.0;
-            var width = Math.Ceiling(Math.Max(260, Math.Max(captionWidth / 0.58, captionHeight / 0.52 * aspect)));
-            var height = width / aspect;
-            Artwork.Width = width; Artwork.Height = height;
-            Caption.Margin = new Thickness(width * 0.37, 0, width * 0.05, 0);
+            const double sourceWidth = 1176;
+            const double sourceHeight = 401;
+            const double baselineWidth = 260;
+            var height = Math.Max(baselineWidth * sourceHeight / sourceWidth, captionHeight / 0.52);
+            var scale = height / sourceHeight;
+
+            // All fixed geometry follows height, never the total width. The baseline insets
+            // retain the original caption position while the price can use additional strip space.
+            var leftInset = sourceWidth * 0.37 * scale;
+            var rightInset = sourceWidth * 0.05 * scale;
+            Artwork.Width = Math.Ceiling(Math.Max(sourceWidth * scale, leftInset + captionWidth + rightInset));
+            Artwork.Height = height;
+            LeftCapColumn.Width = new GridLength(401 * scale);
+            RightCapColumn.Width = new GridLength(76 * scale);
+            Caption.Margin = new Thickness(leftInset, 0, rightInset, 0);
             BasketImage.Width = BasketImage.Height = height * 0.5;
-            BasketImage.Margin = new Thickness(width * 200.0 / 1176.0 - BasketImage.Width / 2, height * 0.25, 0, 0);
+            BasketImage.Margin = new Thickness(200 * scale - BasketImage.Width / 2, height * 0.25, 0, 0);
         }
         finally { _sizing = false; }
     }
