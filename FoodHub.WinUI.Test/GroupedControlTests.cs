@@ -17,6 +17,157 @@ namespace FoodHub.WinUI.Test;
 [DoNotParallelize]
 public sealed class GroupedControlTests
 {
+    /// <summary>Exercises logical mutations while outgoing visuals and focus are managed by Dhara.</summary>
+    [TestMethod]
+    public Task LiveChangesBatchSupersedeAndRestore() => WinUITestSupport.OnDispatcher(async () =>
+    {
+        var group = new ControlGroup { Width = 320, TransitionDuration = TimeSpan.FromMilliseconds(160) };
+        var first = new Button { Content = "First" };
+        var second = new Button { Content = "Second" };
+        group.Children.Add(first); group.Children.Add(second);
+        var window = new Window { Content = group };
+        try
+        {
+            window.Activate(); await WinUITestSupport.NextTurn(); await Task.Delay(80); group.UpdateLayout();
+            Assert.IsFalse(group.IsTransitioning, "Initial population must not animate.");
+            Assert.IsTrue(ControlGroup.GetIsStretch(first));
+            second.Focus(FocusState.Programmatic);
+            group.Children.Remove(second);
+            Assert.AreEqual(1, group.Children.Count);
+            if (new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
+                Assert.IsTrue(group.IsTransitioning, "A loaded group must animate live mutations after initial layout.");
+            if (group.IsTransitioning)
+            {
+                Assert.IsFalse(second.IsHitTestVisible);
+                Assert.AreEqual(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(second));
+            }
+            Assert.AreNotEqual(FocusState.Unfocused, first.FocusState);
+            await WinUITestSupport.NextTurn(); await Task.Delay(50);
+            group.Children.Add(second); // Supersede an exit from its current presentation.
+            group.Children.Move(1, 0);
+            var replacement = new Button { Content = "Replacement" };
+            group.Children[1] = replacement;
+            await Task.Delay(350); group.UpdateLayout();
+            Assert.IsFalse(group.IsTransitioning);
+            Assert.IsTrue(second.IsHitTestVisible);
+            Assert.IsTrue(double.IsNaN(second.Width));
+            Assert.IsNull(second.Clip);
+            second.Visibility = Visibility.Collapsed;
+            await Task.Delay(350); group.UpdateLayout();
+            Assert.AreEqual(Visibility.Collapsed, second.Visibility);
+            second.Visibility = Visibility.Visible;
+            await WinUITestSupport.NextTurn();
+            group.Children.Clear();
+            await Task.Delay(350); group.UpdateLayout();
+            Assert.AreEqual(0, group.Children.Count);
+            Assert.IsFalse(group.IsTransitioning);
+            Assert.IsTrue(second.IsHitTestVisible);
+            Assert.IsNull(second.Clip);
+            group.Children.Add(first); group.Children.Add(second);
+            await WinUITestSupport.NextTurn();
+            // Unloading commits the requested layout and releases motion, then
+            // reloading must allow the same instance to observe new children.
+            var unloaded = new TaskCompletionSource();
+            group.Unloaded += (_, _) => unloaded.TrySetResult();
+            window.Content = null;
+            Assert.AreSame(unloaded.Task, await Task.WhenAny(unloaded.Task, Task.Delay(2000)), "Native unload must complete before cleanup is inspected.");
+            Assert.IsFalse(group.IsTransitioning);
+            window.Content = group; await WinUITestSupport.NextTurn(); await Task.Delay(80);
+            group.Children.Remove(second); await Task.Delay(350);
+            Assert.IsFalse(group.IsTransitioning); Assert.IsNull(second.Clip);
+        }
+        finally { window.Close(); }
+    });
+
+    /// <summary>Checks declarative selection, key validation, child policy and reset/cancellation ownership.</summary>
+    [TestMethod]
+    public Task PresenterSelectsAndResetsDeclarativeStates() => WinUITestSupport.OnDispatcher(async () =>
+    {
+        var compact = new ControlGroup { TransitionDuration = TimeSpan.FromMilliseconds(180) };
+        var editing = new ControlGroup { TransitionDuration = TimeSpan.FromMilliseconds(180) };
+        ControlGroupPresenter.SetStateKey(compact, "Compact"); ControlGroupPresenter.SetStateKey(editing, "Editing");
+        var add = new Button { Content = "Add" }; var confirm = new Button { Content = "Confirm" }; var cancel = new Button { Content = "Cancel" };
+        ControlGroup.SetTransitionKey(add, "Action"); ControlGroup.SetTransitionKey(confirm, "Action");
+        ControlGroup.SetIsStretch(cancel, false);
+        ControlGroup.SetTransitionMode(cancel, GroupTransitionMode.Fade);
+        ControlGroup.SetTransitionDuration(cancel, TimeSpan.FromMilliseconds(90));
+        ControlGroup.SetTransitionDelay(cancel, TimeSpan.FromMilliseconds(20));
+        compact.Children.Add(add); editing.Children.Add(confirm); editing.Children.Add(cancel);
+        var presenter = new ControlGroupPresenter { Width = 300, ActiveState = "Compact" };
+        presenter.States.Add(compact); presenter.States.Add(editing);
+        var window = new Window { Content = presenter };
+        try
+        {
+            window.Activate(); await WinUITestSupport.NextTurn(); presenter.UpdateLayout();
+            Assert.AreEqual(Visibility.Visible, compact.Visibility); Assert.AreEqual(Visibility.Collapsed, editing.Visibility);
+            var pending = presenter.SetActiveStateAsync("Editing");
+            await WinUITestSupport.NextTurn();
+            if (new Windows.UI.ViewManagement.UISettings().AnimationsEnabled) Assert.IsTrue(presenter.IsTransitioning);
+            await pending; presenter.UpdateLayout();
+            Assert.IsFalse(presenter.IsTransitioning);
+            Assert.AreEqual(Visibility.Collapsed, compact.Visibility); Assert.AreEqual(Visibility.Visible, editing.Visibility);
+            Assert.IsTrue(confirm.ActualWidth > cancel.ActualWidth);
+            Assert.IsTrue(double.IsNaN(cancel.Width)); Assert.IsNull(cancel.Clip);
+            pending = presenter.SetActiveStateAsync("Compact");
+            presenter.Reset("Editing"); // Must invalidate the already queued callback too.
+            try { await pending; } catch (OperationCanceledException) { }
+            await WinUITestSupport.NextTurn();
+            Assert.IsFalse(presenter.IsTransitioning); Assert.AreEqual("Editing", presenter.ActiveState);
+            using var cancellation = new CancellationTokenSource();
+            pending = presenter.SetActiveStateAsync("Compact", cancellation.Token);
+            await WinUITestSupport.NextTurn(); cancellation.Cancel();
+            try { await pending; } catch (OperationCanceledException) { }
+            await WinUITestSupport.NextTurn();
+            Assert.AreEqual(Visibility.Visible, compact.Visibility); Assert.IsFalse(presenter.IsTransitioning);
+            ControlGroup.SetTransitionMode(confirm, GroupTransitionMode.None);
+            ControlGroup.SetTransitionMode(cancel, GroupTransitionMode.None);
+            await presenter.SetActiveStateAsync("Editing");
+            Assert.IsNull(confirm.Clip);
+            var duplicate = new Button(); ControlGroup.SetTransitionKey(duplicate, "Action");
+            Assert.ThrowsExactly<InvalidOperationException>(() => editing.Children.Add(duplicate));
+            Assert.AreEqual(2, editing.Children.Count, "Invalid keys must be rejected before logical mutation.");
+            Assert.ThrowsExactly<ArgumentException>(() => presenter.SetActiveStateAsync("Missing"));
+        }
+        finally { window.Close(); }
+    });
+
+    /// <summary>Checks default equal allocation, simultaneous min/max constraints and fixed binding preservation.</summary>
+    [TestMethod]
+    public Task StretchRespectsBaseDimensionsAndLimits() => WinUITestSupport.OnDispatcher(async () =>
+    {
+        var group = new ControlGroup { IsAnimationEnabled = false };
+        var minimum = new Button { MinWidth = 180 }; var maximum = new Button { MaxWidth = 60 };
+        var source = new Button { Width = 40 };
+        var fixedChild = new Button(); fixedChild.SetBinding(FrameworkElement.WidthProperty, new Binding { Source = source, Path = new PropertyPath("Width") });
+        group.Children.Add(minimum); group.Children.Add(maximum); group.Children.Add(fixedChild);
+        var window = new Window { Content = group };
+        try
+        {
+            window.Activate(); await WinUITestSupport.NextTurn(); Layout(group, 400, 40);
+            Assert.IsTrue(minimum.ActualWidth >= 299 && minimum.ActualWidth <= 303);
+            Assert.AreEqual(60, maximum.ActualWidth, 1); Assert.AreEqual(40, fixedChild.ActualWidth, 1);
+            Assert.IsNotNull(fixedChild.GetBindingExpression(FrameworkElement.WidthProperty));
+            source.Width = 80; Layout(group, 400, 40); Assert.AreEqual(80, fixedChild.ActualWidth, 1);
+            group.FlowDirection = FlowDirection.RightToLeft; Layout(group, 400, 40);
+            Assert.AreEqual(new CornerRadius(0, 4, 4, 0), minimum.CornerRadius);
+            group.Orientation = Orientation.Vertical;
+            minimum.MinWidth = 0; maximum.MaxWidth = double.PositiveInfinity;
+            minimum.MinHeight = 100; maximum.MaxHeight = 30;
+            fixedChild.Height = 40;
+            Layout(group, 200, 240);
+            Assert.IsTrue(minimum.ActualHeight >= 169); Assert.AreEqual(30, maximum.ActualHeight, 1);
+            group.Children.Remove(fixedChild); group.UpdateLayout();
+            Assert.IsNotNull(fixedChild.GetBindingExpression(FrameworkElement.WidthProperty));
+            var natural = new ControlGroup { IsAnimationEnabled = false };
+            natural.Children.Add(new Button { Content = "Natural" }); natural.Children.Add(new Button { Content = "Width" });
+            var root = new StackPanel { Orientation = Orientation.Horizontal };
+            root.Children.Add(natural); window.Content = root;
+            await WinUITestSupport.NextTurn(); root.UpdateLayout();
+            Assert.IsTrue(natural.DesiredSize.Width > 0 && natural.DesiredSize.Width < 300, "An unbounded main axis must retain natural sizes.");
+        }
+        finally { window.Close(); }
+    });
+
     /// <summary>Verifies trailing reveals, natural sizing restoration, reverse motion and interrupted reuse.</summary>
     [TestMethod]
     public Task GroupTransitionRestoresGeometryAfterForwardReverseAndReset() => WinUITestSupport.OnDispatcher(async () =>
@@ -37,9 +188,7 @@ public sealed class GroupedControlTests
             var pending = transition.AnimateAsync(true, TimeSpan.FromMilliseconds(400));
             if (new Windows.UI.ViewManagement.UISettings().AnimationsEnabled)
             {
-                Assert.AreEqual(120, confirm.Width);
-                Assert.AreEqual(0, cancel.Width);
-                Assert.AreEqual(0, ((ScaleTransform)((RectangleGeometry)cancel.Clip).Transform).ScaleX);
+                Assert.AreEqual(0, ((RectangleGeometry)cancel.Clip).Rect.Width);
                 await Task.Delay(100); root.UpdateLayout();
                 Assert.IsTrue(cancel.ActualWidth > 0 && cancel.ActualWidth < 48, "The trailing button must unfold through intermediate sizes.");
                 Assert.IsTrue(confirm.ActualWidth > 80 && confirm.ActualWidth < 120, "The shared button must morph while the new button unfolds.");
@@ -66,7 +215,7 @@ public sealed class GroupedControlTests
     [TestMethod]
     public Task GroupJoinsMixedControlsAndRecalculates() => WinUITestSupport.OnDispatcher(async () =>
     {
-        var group = new ControlGroup { CornerRadius = new CornerRadius(8) };
+        var group = new ControlGroup { CornerRadius = new CornerRadius(8), IsAnimationEnabled = false };
         var first = new Button { Width = 40, Height = 32, BorderThickness = new Thickness(1) };
         var middle = new TextBox { BorderThickness = new Thickness(1) };
         var last = new ToggleButton { Width = 40, BorderThickness = new Thickness(1) };
@@ -106,7 +255,7 @@ public sealed class GroupedControlTests
         var first = new Button { VerticalAlignment = VerticalAlignment.Bottom };
         first.SetBinding(Control.CornerRadiusProperty, new Binding { Source = source, Path = new PropertyPath("CornerRadius") });
         var second = new TextBox();
-        var group = new ControlGroup();
+        var group = new ControlGroup { IsAnimationEnabled = false };
         ControlGroup.SetIsStretch(first, true); ControlGroup.SetIsStretch(second, true);
         group.Children.Add(first); group.Children.Add(second);
         var window = new Window { Content = group };
@@ -133,7 +282,7 @@ public sealed class GroupedControlTests
         var hoverBrush = new SolidColorBrush(Microsoft.UI.Colors.Green);
         action.Resources["ButtonBorderBrushPointerOver"] = hoverBrush;
         var input = new TextBox { Text = "5" };
-        var group = new ControlGroup(); group.Children.Add(action); group.Children.Add(input);
+        var group = new ControlGroup { IsAnimationEnabled = false }; group.Children.Add(action); group.Children.Add(input);
         var confirm = new Button { Content = "Confirm" };
         var cancel = new Button { Content = "Cancel" };
         var actions = new ControlGroup(); actions.Children.Add(confirm); actions.Children.Add(cancel);
@@ -218,6 +367,7 @@ public sealed class GroupedControlTests
             field.Template = null; field.ApplyTemplate();
             await WinUITestSupport.NextTurn();
             field.Template = template; field.ApplyTemplate();
+            await WinUITestSupport.NextTurn(); field.UpdateLayout();
             field.Value = 2; Invoke(Find<RepeatButton>(field, "UpSpinButton")!); Assert.AreEqual(2.5, field.Value);
         }
         catch (Exception error)

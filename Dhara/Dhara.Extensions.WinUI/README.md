@@ -6,12 +6,12 @@ The library targets `net10.0-windows10.0.26100.0` with a minimum Windows version
 
 ## Joined controls and numeric entry
 
-Use `Dhara.Extensions.WinUI.Controls`. `ControlGroup` is a non-selecting layout panel: its direct children retain their commands, focus and native interaction states. Supported joined children are Button/RepeatButton/ToggleButton, TextBox and NumberBox (including NumberField). Other UIElements participate in layout without corner or border adaptation. Give groups an `AutomationProperties.Name` describing their purpose.
+Use `Dhara.Extensions.WinUI.Controls`. `ControlGroup` is a non-selecting templated control with a managed logical `Children` collection and an internal layout panel. Plain child XAML and `Children.Add/Remove/Clear/Move` remain supported. Children retain their commands, focus and native interaction states. Supported joined children are Button/RepeatButton/ToggleButton, TextBox and NumberBox (including NumberField). Other UIElements participate in layout without corner or border adaptation. Give groups an `AutomationProperties.Name` describing their purpose.
 
 ```xml
 <dhara:ControlGroup Orientation="Horizontal" AutomationProperties.Name="Search actions">
     <TextBox dhara:ControlGroup.IsStretch="True" PlaceholderText="Search" />
-    <Button Content="Search" />
+    <Button Content="Search" dhara:ControlGroup.IsStretch="False" />
 </dhara:ControlGroup>
 <dhara:NumberField Header="Amount" Value="5" Minimum="0" Maximum="100"
                    SmallChange="0.5" Width="200" />
@@ -19,15 +19,31 @@ Use `Dhara.Extensions.WinUI.Controls`. `ControlGroup` is a non-selecting layout 
 
 Declare `xmlns:dhara="using:Dhara.Extensions.WinUI.Controls"` on the consuming XAML root and load the normal WinUI `XamlControlsResources`. NumberField's default style loads from the library's `Themes/Generic.xaml`; consumers do not merge that dictionary themselves.
 
-ControlGroup defaults to horizontal orientation and the native ControlCornerRadius resource (4 pixels when unavailable). Set `CornerRadius` for custom physical outer corners. Internal corners become square and adjoining borders overlap once; use zero child margins for continuous seams. Children share the cross-axis extent unless an explicit size constrains them. Attached `IsStretch=True` children share remaining main-axis space equally; without a finite constraint they use their desired sizes. Vertical orientation and RTL are supported. Collapsed children do not occupy a position. The panel does not wrap, select items or add a keyboard stop.
+ControlGroup defaults to horizontal orientation and the native ControlCornerRadius resource (4 pixels when unavailable). Set `CornerRadius` for custom physical outer corners. Internal corners become square and adjoining borders overlap once; use zero child margins for continuous seams. Children share the cross-axis extent unless an explicit size constrains them. Attached `IsStretch` now defaults to **true**: eligible children equally share remaining main-axis space, respecting Min/Max constraints. Set false for content sizing (for example Cancel). Explicit unanimated Width/Height is fixed even when IsStretch is true; ordinary bindings remain intact. Without a finite constraint children use natural desired sizes. Vertical orientation and RTL are supported. Collapsed children do not occupy a position. The control does not wrap, select items or add a keyboard stop.
 
 While joined, the group owns child corner radii and cross-axis alignment (plus main-axis alignment for stretch children), and raises focused children above their neighbors. Original local values and ordinary Binding expressions are restored on removal/unload. Avoid simultaneously driving these group-owned properties from application code or compiled x:Bind; use the group's corner radius instead. Explicit styles, commands and other bindings are retained. Custom templates must honor their control's CornerRadius and BorderThickness to join visually.
 
 Groups containing a visible TextBox or NumberBox also give their adjacent buttons native input borders. Focusing the input shares its accent bottom border across those buttons, including hover/pressed states. Focus leaving the input restores the normal input outline. Removing the input restores each button's original border properties and scoped resources. Button-only groups keep their standard styles (including accent buttons); grouping does not give them text-input borders. NumberField's inline steppers use native Add/Remove SymbolIcons.
 
-`ControlGroupTransition(compact, expanded)` adds optional motion between two measured groups with the same orientation. The compact group can contain a single ordinary button. Shared leading children correspond by index: their width/height and corners morph together, and extra trailing children unfold from the shared edge, in order. Reversing folds those children back while restoring the original geometry. Text and icons are clipped/revealed instead of scaled. Horizontal RTL unfolds from the mirrored seam; vertical groups use the height axis.
+Live insertion, removal, replacement, reordering and Visibility changes animate by default after initial layout. Changes within one dispatcher turn are batched; later changes supersede running motion from its current geometry. Removed children leave Children immediately but remain as noninteractive visuals during folding; focus transfers to a surviving control. ResetMotion, unload and disabled Windows animations apply final logical state and release retained visuals. Initial/unloaded population is immediate. Do not reparent a removed child until its motion completes, or call ResetMotion first.
 
-Call `AnimateAsync(expanding, duration, cancellationToken)` on the UI thread after both presentations are visible and measured. The caller owns visibility and any connected page-position animation. `Reset`/`Dispose` stop motion and restore temporary dimensions, ordinary bindings, corners and clips during recycling/navigation; system-disabled animations and zero duration leave natural geometry immediately. Do not concurrently animate these same properties. FoodHub connects the complete action groups with TransitionHelper (scaling and helper clipping disabled for that pair) while this helper owns their internal fold/unfold.
+For declarative states use ControlGroupPresenter. States is its default XAML collection, ActiveState selects an attached StateKey, IsTransitioning reports motion, SetActiveStateAsync(key, token) awaits selection, and Reset(key) snaps during recycling. Connected states use explicit child TransitionKey matches first, then positional matching for unkeyed children. Keys must be unique within each group. Use the same Orientation across connected states. Text/icons are clipped and revealed, never scaled; RTL mirrors the native layout and vertical groups use the height axis.
+
+```xml
+<dhara:ControlGroupPresenter ActiveState="Compact">
+    <dhara:ControlGroup dhara:ControlGroupPresenter.StateKey="Compact">
+        <Button Content="Add" dhara:ControlGroup.TransitionKey="Action" />
+    </dhara:ControlGroup>
+    <dhara:ControlGroup dhara:ControlGroupPresenter.StateKey="Editing">
+        <Button Content="Confirm" dhara:ControlGroup.TransitionKey="Action" />
+        <Button Content="Cancel" dhara:ControlGroup.IsStretch="False" />
+    </dhara:ControlGroup>
+</dhara:ControlGroupPresenter>
+```
+
+Group customization: IsAnimationEnabled=true, TransitionDuration (null resolves to 300 ms), TransitionEasing (null uses cubic ease-in-out). Attached child settings: TransitionKey, TransitionMode (Inherit/Morph/Fade/None), nullable TransitionDuration, and TransitionDelay. Destination overrides precede source overrides and group defaults; unmatched exits use their own settings. None snaps that child while retaining its layout participation. System animation preferences take precedence. Live changes match surviving object identities; a presenter suspends competing live motion. Dimensions use native animation precedence so their base bindings/Auto sizes survive; temporary clips, corners and placement transforms are restored. Avoid concurrently driving those presentation properties.
+
+ControlGroupTransition remains a compatibility façade using this same engine. Call AnimateAsync(expanding, duration, cancellationToken) after both groups are measured and visible; the caller owns their visibility. Reset/Dispose releases temporary state. New consumers should prefer the presenter. FoodHub declares Compact/Editing states and leaves action motion in Dhara; it separately animates quantity-region/card height. NumberField disables live group motion because native NumberBox owns its placement visual states; its steppers opt out of stretching and its input stretches.
 
 NumberField derives from native NumberBox, retaining double Value (NaN means empty), ValueChanged, bounds, SmallChange/LargeChange, formatting, validation, headers/descriptions, expressions, keyboard stepping and the native automation peer. Its default Inline mode puts minus and plus at opposite ends. Hidden and Compact retain their native behavior. The internal TextBox template contains no DeleteButton, no clear-button column, and no clear-button visual states. Backspace/Delete and text selection remain available. Applications own domain rules such as integer quantities and deferred confirmation.
 

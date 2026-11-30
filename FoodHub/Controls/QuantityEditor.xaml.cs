@@ -1,5 +1,3 @@
-using CommunityToolkit.WinUI;
-using Dhara.Extensions.WinUI.Controls;
 using FoodHub.Core.Services;
 using FoodHub.Services;
 using Microsoft.UI.Xaml;
@@ -16,9 +14,8 @@ public sealed partial class QuantityEditor : UserControl
 {
     private readonly BasketState _basket = App.GetService<BasketState>();
     private readonly CheckoutCoordinator _checkout = App.GetService<CheckoutCoordinator>();
-    private TransitionHelper? _transition;
     private Storyboard? _heightAnimation;
-    private ControlGroupTransition? _groupTransition;
+    private Storyboard? _quantityAnimation;
     private CancellationTokenSource? _motion;
     private int _presentationVersion;
     private bool _editing;
@@ -56,9 +53,9 @@ public sealed partial class QuantityEditor : UserControl
     public void ResetPresentation()
     {
         _presentationVersion++;
-        _motion?.Cancel(); _heightAnimation?.Stop(); _transition?.Reset();
-        _groupTransition?.Reset();
-        _motion?.Dispose(); _motion = null; _heightAnimation = null; _transition = null;
+        _motion?.Cancel(); _heightAnimation?.Stop(); _quantityAnimation?.Stop();
+        Actions.Reset("Compact");
+        _motion?.Dispose(); _motion = null; _heightAnimation = null; _quantityAnimation = null;
         var wasEditing = _editing;
         _editing = false; _animating = false;
         ApplyState(false); EditorHost.Height = double.NaN; EditorHost.Clip = null;
@@ -78,7 +75,10 @@ public sealed partial class QuantityEditor : UserControl
     {
         IsEnabled = !_checkout.IsPlacing;
         AddButton.IsEnabled = Meal?.Available == true;
-        AddButton.Content = Meal is not null && _basket.Quantity(Meal.Id) > 0 ? "Edit quantity" : "Add to cart";
+        var editingExisting = Meal is not null && _basket.Quantity(Meal.Id) > 0;
+        AddLabel.Text = editingExisting ? "Edit quantity" : "Add to cart";
+        AddIcon.Glyph = editingExisting ? "\uE70F" : "\uE7BF";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(AddButton, AddLabel.Text);
         if (!_editing && Meal is not null) QuantityBox.Value = _basket.Quantity(Meal.Id);
     }
     private async void Edit_Click(object sender, RoutedEventArgs e)
@@ -121,31 +121,18 @@ public sealed partial class QuantityEditor : UserControl
             var width = Math.Max(1, ActualWidth);
             // Freeze the outer extent before revealing the target for measurement. No frame reserves its full height early.
             EditorHost.Height = initialHeight;
-            Compact.Visibility = Visibility.Visible; Expanded.Visibility = Visibility.Visible;
-            Compact.Measure(new Size(width, double.PositiveInfinity));
-            Expanded.Measure(new Size(width, double.PositiveInfinity));
-            var targetHeight = expanded ? Expanded.DesiredSize.Height : Compact.DesiredSize.Height;
-            Compact.Arrange(new Rect(0, 0, width, Compact.DesiredSize.Height));
-            Expanded.Arrange(new Rect(0, 0, width, Expanded.DesiredSize.Height));
+            // Dhara captures the old state before this view changes the surrounding
+            // quantity region. The presenter supplies connected movement automatically.
+            var stateChange = Actions.SetActiveStateAsync(expanded ? "Editing" : "Compact", token);
+            QuantityRegion.Visibility = Visibility.Visible;
+            QuantityRegion.Measure(new Size(width, double.PositiveInfinity));
+            Actions.Measure(new Size(width, double.PositiveInfinity));
+            var top = expanded ? QuantityRegion.DesiredSize.Height + 8 : 0;
+            Actions.Margin = new Thickness(0, top, 0, 0);
+            var targetHeight = top + Actions.DesiredSize.Height;
             EditorHost.Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, initialHeight) };
-            // Flush the newly visible template parts before the group transition
-            // captures ActualWidth/ActualHeight for its shared and trailing controls.
             EditorHost.UpdateLayout();
-            _transition ??= new TransitionHelper
-            {
-                Source = Compact, Target = Expanded,
-                Duration = TimeSpan.FromMilliseconds(300), ReverseDuration = TimeSpan.FromMilliseconds(300),
-                IndependentElementShowDuration = TimeSpan.FromMilliseconds(180),
-                IndependentElementShowDelay = TimeSpan.FromMilliseconds(70),
-                IndependentElementShowInterval = TimeSpan.Zero,
-                IndependentElementHideDuration = TimeSpan.FromMilliseconds(120)
-            };
-            if (_transition.Configs.Count == 0)
-                _transition.Configs.Add(new TransitionConfig { Id = "PurchaseAction", ScaleMode = ScaleMode.None, EnableClipAnimation = false });
-            _groupTransition ??= new ControlGroupTransition(Compact, ExpandedActions);
-            var fold = _groupTransition.AnimateAsync(expanded, TimeSpan.FromMilliseconds(300), token);
-            var morph = expanded ? _transition.StartAsync(token, true) : _transition.ReverseAsync(token, true);
-            await Task.WhenAll(morph, fold, AnimateHeightAsync(initialHeight, targetHeight, token));
+            await Task.WhenAll(stateChange, AnimateQuantityAsync(expanded, token), AnimateHeightAsync(initialHeight, targetHeight, token));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException or OperationCanceledException)
         { /* Decorative motion must not strand the editor or prevent Confirm/Cancel. */ }
@@ -155,8 +142,7 @@ public sealed partial class QuantityEditor : UserControl
             if (version == _presentationVersion)
             {
                 _heightAnimation?.Stop(); _heightAnimation = null;
-                _groupTransition?.Reset();
-                _transition?.Reset(!expanded);
+                _quantityAnimation?.Stop(); _quantityAnimation = null;
                 ApplyState(expanded); EditorHost.Height = double.NaN; EditorHost.Clip = null;
                 _animating = false;
             }
@@ -179,11 +165,26 @@ public sealed partial class QuantityEditor : UserControl
         storyboard.Begin();
         await completion.Task;
     }
+    /// <summary>Fades the application-specific quantity region; Dhara owns action-group motion.</summary>
+    private async Task AnimateQuantityAsync(bool expanded, CancellationToken token)
+    {
+        var completion = new TaskCompletionSource();
+        var storyboard = new Storyboard();
+        var opacity = new DoubleAnimation { From = expanded ? 0 : 1, To = expanded ? 1 : 0,
+            Duration = TimeSpan.FromMilliseconds(expanded ? 180 : 120) };
+        Storyboard.SetTarget(opacity, QuantityRegion); Storyboard.SetTargetProperty(opacity, "Opacity");
+        storyboard.Children.Add(opacity); storyboard.Completed += (_, _) => completion.TrySetResult();
+        _quantityAnimation = storyboard;
+        using var registration = token.Register(() => completion.TrySetCanceled(token));
+        storyboard.Begin(); await completion.Task;
+    }
     private void ApplyState(bool expanded)
     {
-        Compact.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
-        Expanded.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-        Compact.IsHitTestVisible = !expanded; Expanded.IsHitTestVisible = expanded;
+        Actions.Reset(expanded ? "Editing" : "Compact");
+        QuantityRegion.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+        QuantityRegion.Opacity = 1;
+        QuantityRegion.Measure(new Size(Math.Max(1, ActualWidth), double.PositiveInfinity));
+        Actions.Margin = new Thickness(0, expanded ? QuantityRegion.DesiredSize.Height + 8 : 0, 0, 0);
     }
     private void Host_SizeChanged(object sender, SizeChangedEventArgs e)
     {
