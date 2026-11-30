@@ -4,9 +4,10 @@
     xmlns:toolkit="using:CommunityToolkit.WinUI"
     xmlns:dhara="using:Dhara.Extensions.WinUI.Controls">
     <Grid x:Name="EditorHost" SizeChanged="Host_SizeChanged">
-        <StackPanel x:Name="Compact" VerticalAlignment="Top" Orientation="Horizontal" Spacing="8">
-            <Button x:Name="AddButton" toolkit:TransitionHelper.Id="PurchaseAction" Content="Add to cart" Style="{StaticResource AccentButtonStyle}" Click="Edit_Click"/>
-        </StackPanel>
+        <dhara:ControlGroup x:Name="Compact" VerticalAlignment="Top" HorizontalAlignment="Left"
+                            toolkit:TransitionHelper.Id="PurchaseAction" AutomationProperties.Name="Purchase action">
+            <Button x:Name="AddButton" Content="Add to cart" Style="{StaticResource AccentButtonStyle}" Click="Edit_Click"/>
+        </dhara:ControlGroup>
         <StackPanel x:Name="Expanded" VerticalAlignment="Top" Visibility="Collapsed" Spacing="8">
             <StackPanel Spacing="8" toolkit:TransitionHelper.IsIndependent="True">
                 <TextBlock Text="Quantity"/>
@@ -20,18 +21,18 @@
                                    AutomationProperties.Name="Quantity"
                                    ValueChanged="QuantityChanged"/>
             </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="8">
+            <dhara:ControlGroup x:Name="ExpandedActions" HorizontalAlignment="Left" AutomationProperties.Name="Quantity actions"
+                                toolkit:TransitionHelper.Id="PurchaseAction">
                 <Button x:Name="ConfirmButton" 
-                        toolkit:TransitionHelper.Id="PurchaseAction" 
                         Content="Confirm" 
                         Style="{StaticResource AccentButtonStyle}" 
                         Click="Confirm_Click"/>
-                <Button toolkit:TransitionHelper.IsIndependent="True" 
+                <Button
                         Content="&#xE711;" 
                         FontFamily="{StaticResource SymbolThemeFontFamily}" 
                         Click="Cancel_Click" 
                         AutomationProperties.Name="Cancel quantity changes"/>
-            </StackPanel>
+            </dhara:ControlGroup>
         </StackPanel>
     </Grid>
 </UserControl>

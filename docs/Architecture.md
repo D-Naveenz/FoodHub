@@ -124,6 +124,10 @@ NumberField subclasses NumberBox and supplies an inline minus/input/plus templat
 
 FoodHub's shared QuantityEditor uses NumberField with 0–32767 bounds and existing integer normalization. Drafts, Confirm/Cancel, checkout disabling, menu coordination and height/TransitionHelper animations remain application behavior. No database contracts or basket quantities changed as part of this control adaptation.
 
+ControlGroup scopes input border brushes/thickness to neighboring buttons only when a visible direct TextBox or NumberBox is present. Input focus shares the native accent underline across their hover/pressed states; losing focus restores normal input borders, and removing the input restores original button borders/resources. NumberField uses Add/Remove SymbolIcons. QuantityEditor also joins Confirm and Cancel in a separate button-only group, retaining their standard accent/default styles and TransitionHelper identities.
+
+QuantityEditor's compact Add/Edit presentation is now a one-child ControlGroup. TransitionHelper connects that group to the complete Confirm/Cancel group, keeping all action controls on the same movement path. Dhara's ControlGroupTransition morphs the shared leading button's dimensions/corners and reveals trailing children from its changing edge; reversing folds them in. This uses layout-sized buttons and clip transforms rather than scaling labels/icons. The independent quantity region and existing card-height animation run alongside it for 300 milliseconds. Reset/cancellation restores temporary geometry and clips before a recycled editor is rebound; disabled motion keeps the final natural layout.
+
 ## Menu basket artwork
 
 BasketSummaryButton composes the supplied green PNG and shopping-basket SVG inside a real native Button. Live labels show total units (with singular/plural wording) and the existing currency-formatted total, including delivery when applicable. Decorative images/text are hidden from the normal automation tree; the inner button has a complete dynamic accessible name and tooltip. Pointer states adjust opacity, and system focus visuals remain enabled.

@@ -1,7 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Media;
 using Windows.Foundation;
 
 namespace Dhara.Extensions.WinUI.Controls;
@@ -29,6 +31,9 @@ public sealed class ControlGroup : Panel
         Unloaded += OnUnloaded;
         ActualThemeChanged += (_, _) => InvalidateMeasure();
         RegisterPropertyChangedCallback(FlowDirectionProperty, (_, _) => InvalidateMeasure());
+        // Refresh after focus transitions as well as during layout.
+        GotFocus += (_, _) => DispatcherQueue.TryEnqueue(UpdateInputBorders);
+        LostFocus += (_, _) => DispatcherQueue.TryEnqueue(UpdateInputBorders);
     }
 
     /// <summary>Gets or sets the main layout axis.</summary>
@@ -54,7 +59,11 @@ public sealed class ControlGroup : Panel
     }
     // UIElementCollection has no collection-changed notification. Measure handles additions;
     // LayoutUpdated also releases removed children when the last child leaves the panel.
-    private void OnLayoutUpdated(object? sender, object args) => ReleaseRemoved();
+    private void OnLayoutUpdated(object? sender, object args)
+    {
+        ReleaseRemoved();
+        UpdateInputBorders();
+    }
     private void ReleaseRemoved()
     {
         foreach (var child in _managed.Keys.Where(child => !Children.Contains(child)).ToArray())
@@ -68,6 +77,24 @@ public sealed class ControlGroup : Panel
     private double Main(Size size) => Horizontal ? size.Width : size.Height;
     private double Cross(Size size) => Horizontal ? size.Height : size.Width;
     private Size Dimensions(double main, double cross) => Horizontal ? new(main, cross) : new(cross, main);
+
+    /// <summary>Shares text-input border treatment only with buttons in the same group.</summary>
+    private void UpdateInputBorders()
+    {
+        var inputs = Children.Where(child => child.Visibility == Visibility.Visible && child is TextBox or NumberBox).ToArray();
+        var focused = inputs.Any(HasFocusWithin);
+        foreach (var state in _managed.Values) state.UpdateInputBorder(inputs.Length > 0, focused, ActualTheme);
+    }
+
+    // NumberBox delegates focus to an inner TextBox. Query its own subtree so
+    // another window's focus cannot affect this group's border presentation.
+    private static bool HasFocusWithin(DependencyObject element)
+    {
+        if (element is Control control && control.FocusState != FocusState.Unfocused) return true;
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(element); i++)
+            if (HasFocusWithin(VisualTreeHelper.GetChild(element, i))) return true;
+        return false;
+    }
 
     private void Join(UIElement[] children)
     {
@@ -86,8 +113,9 @@ public sealed class ControlGroup : Panel
             var corners = Horizontal
                 ? new CornerRadius(first ? radius.TopLeft : 0, last ? radius.TopRight : 0, last ? radius.BottomRight : 0, first ? radius.BottomLeft : 0)
                 : new CornerRadius(first ? radius.TopLeft : 0, first ? radius.TopRight : 0, last ? radius.BottomRight : 0, last ? radius.BottomLeft : 0);
-            state.Apply(corners, Horizontal);
+            state.Apply(corners, Horizontal, GetIsStretch(control));
         }
+        UpdateInputBorders();
     }
 
     // Overlap only the common border, not the contents. Native hover/focus drawings remain intact.
@@ -162,7 +190,10 @@ public sealed class ControlGroup : Panel
         private readonly Control _child;
         private readonly Dictionary<DependencyProperty, (object Local, BindingBase? Binding)> _original = new();
         private readonly long _visibilityToken;
+        private readonly long _focusToken;
         private bool? _horizontal;
+        private bool _mainStretched;
+        private InputBorderState? _inputBorder;
         public ChildState(Control child)
         {
             _child = child;
@@ -172,18 +203,31 @@ public sealed class ControlGroup : Panel
             {
                 if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(child) is ControlGroup group) group.InvalidateMeasure();
             });
+            _focusToken = child.RegisterPropertyChangedCallback(Control.FocusStateProperty, (_, _) =>
+            {
+                if (VisualTreeHelper.GetParent(child) is ControlGroup group) group.UpdateInputBorders();
+            });
             child.GotFocus += OnGotFocus;
             child.LostFocus += OnLostFocus;
         }
-        public void Apply(CornerRadius radius, bool horizontal)
+        public void Apply(CornerRadius radius, bool horizontal, bool stretch)
         {
             if (_child.CornerRadius != radius) _child.CornerRadius = radius;
-            if (_horizontal != horizontal)
+            if (_horizontal != horizontal || _mainStretched != stretch)
             {
-                if (_horizontal.HasValue) RestoreProperty(horizontal ? HorizontalAlignmentProperty : VerticalAlignmentProperty);
+                if (_horizontal.HasValue)
+                {
+                    RestoreProperty(HorizontalAlignmentProperty);
+                    RestoreProperty(VerticalAlignmentProperty);
+                }
                 _child.SetValue(horizontal ? VerticalAlignmentProperty : HorizontalAlignmentProperty,
                     horizontal ? (object)VerticalAlignment.Stretch : HorizontalAlignment.Stretch);
-                _horizontal = horizontal;
+                // Native Button styles align to the leading edge after loading.
+                // A stretch slot must stretch the control too, not merely allocate space.
+                if (stretch)
+                    _child.SetValue(horizontal ? HorizontalAlignmentProperty : VerticalAlignmentProperty,
+                        horizontal ? (object)HorizontalAlignment.Stretch : VerticalAlignment.Stretch);
+                _horizontal = horizontal; _mainStretched = stretch;
             }
         }
         private void OnGotFocus(object sender, RoutedEventArgs args)
@@ -195,6 +239,20 @@ public sealed class ControlGroup : Panel
             }
         }
         private void OnLostFocus(object sender, RoutedEventArgs args) => RestoreProperty(Canvas.ZIndexProperty);
+        public void UpdateInputBorder(bool hasInput, bool focused, ElementTheme theme)
+        {
+            if (_child is not ButtonBase button) return;
+            if (hasInput)
+            {
+                _inputBorder ??= new InputBorderState(button);
+                _inputBorder.Apply(focused, theme);
+            }
+            else if (_inputBorder is not null)
+            {
+                _inputBorder.Restore();
+                _inputBorder = null;
+            }
+        }
         private void RestoreProperty(DependencyProperty property)
         {
             var saved = _original[property];
@@ -204,10 +262,67 @@ public sealed class ControlGroup : Panel
         }
         public void Restore()
         {
+            _inputBorder?.Restore();
             _child.UnregisterPropertyChangedCallback(VisibilityProperty, _visibilityToken);
+            _child.UnregisterPropertyChangedCallback(Control.FocusStateProperty, _focusToken);
             _child.GotFocus -= OnGotFocus;
             _child.LostFocus -= OnLostFocus;
             foreach (var property in _original.Keys) RestoreProperty(property);
+        }
+    }
+
+    /// <summary>Scopes native input border brushes to adjacent buttons without replacing their styles or backgrounds.</summary>
+    private sealed class InputBorderState
+    {
+        private readonly ButtonBase _button;
+        private readonly Dictionary<DependencyProperty, (object Local, BindingBase? Binding)> _properties = new();
+        private readonly Dictionary<string, (bool Exists, object? Value)> _resources = new();
+        private bool? _focused;
+        private ElementTheme _theme;
+
+        public InputBorderState(ButtonBase button)
+        {
+            _button = button;
+            foreach (var property in new[] { Control.BorderBrushProperty, Control.BorderThicknessProperty })
+                _properties[property] = (button.ReadLocalValue(property), button.GetBindingExpression(property)?.ParentBinding);
+            var prefix = button is RepeatButton ? "RepeatButton" : "Button";
+            // ContainsKey also resolves inherited theme resources. Enumerate only
+            // local entries so restoration cannot pin a global brush onto a button.
+            var localResources = button.Resources.ToDictionary(pair => pair.Key, pair => pair.Value);
+            foreach (var suffix in new[] { "", "PointerOver", "Pressed", "Disabled" })
+            {
+                var key = prefix + "BorderBrush" + suffix;
+                var exists = localResources.TryGetValue(key, out var original);
+                _resources[key] = (exists, original);
+            }
+        }
+
+        public void Apply(bool focused, ElementTheme theme)
+        {
+            if (_focused == focused && _theme == theme) return;
+            _focused = focused; _theme = theme;
+            var resources = Application.Current.Resources;
+            var brush = (Brush)resources[focused ? "TextControlBorderBrushFocused" : "TextControlBorderBrush"];
+            _button.BorderBrush = brush;
+            _button.BorderThickness = (Thickness)resources[focused ? "TextControlBorderThemeThicknessFocused" : "TextControlBorderThemeThickness"];
+            // Native button templates use different brushes on hover/press. Scope
+            // all of those states so hovering a stepper cannot break the underline.
+            foreach (var key in _resources.Keys) _button.Resources[key] = brush;
+        }
+
+        public void Restore()
+        {
+            foreach (var (key, saved) in _resources)
+            {
+                if (saved.Exists) _button.Resources[key] = saved.Value;
+                else _button.Resources.Remove(key);
+            }
+            foreach (var (property, saved) in _properties)
+            {
+                if (saved.Binding is not null) _button.SetBinding(property, saved.Binding);
+                else if (saved.Local == DependencyProperty.UnsetValue) _button.ClearValue(property);
+                else _button.SetValue(property, saved.Local);
+            }
         }
     }
 }

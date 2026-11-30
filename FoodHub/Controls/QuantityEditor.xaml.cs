@@ -1,4 +1,5 @@
 using CommunityToolkit.WinUI;
+using Dhara.Extensions.WinUI.Controls;
 using FoodHub.Core.Services;
 using FoodHub.Services;
 using Microsoft.UI.Xaml;
@@ -17,6 +18,7 @@ public sealed partial class QuantityEditor : UserControl
     private readonly CheckoutCoordinator _checkout = App.GetService<CheckoutCoordinator>();
     private TransitionHelper? _transition;
     private Storyboard? _heightAnimation;
+    private ControlGroupTransition? _groupTransition;
     private CancellationTokenSource? _motion;
     private int _presentationVersion;
     private bool _editing;
@@ -55,6 +57,7 @@ public sealed partial class QuantityEditor : UserControl
     {
         _presentationVersion++;
         _motion?.Cancel(); _heightAnimation?.Stop(); _transition?.Reset();
+        _groupTransition?.Reset();
         _motion?.Dispose(); _motion = null; _heightAnimation = null; _transition = null;
         var wasEditing = _editing;
         _editing = false; _animating = false;
@@ -125,6 +128,9 @@ public sealed partial class QuantityEditor : UserControl
             Compact.Arrange(new Rect(0, 0, width, Compact.DesiredSize.Height));
             Expanded.Arrange(new Rect(0, 0, width, Expanded.DesiredSize.Height));
             EditorHost.Clip = new RectangleGeometry { Rect = new Rect(0, 0, width, initialHeight) };
+            // Flush the newly visible template parts before the group transition
+            // captures ActualWidth/ActualHeight for its shared and trailing controls.
+            EditorHost.UpdateLayout();
             _transition ??= new TransitionHelper
             {
                 Source = Compact, Target = Expanded,
@@ -134,8 +140,12 @@ public sealed partial class QuantityEditor : UserControl
                 IndependentElementShowInterval = TimeSpan.Zero,
                 IndependentElementHideDuration = TimeSpan.FromMilliseconds(120)
             };
+            if (_transition.Configs.Count == 0)
+                _transition.Configs.Add(new TransitionConfig { Id = "PurchaseAction", ScaleMode = ScaleMode.None, EnableClipAnimation = false });
+            _groupTransition ??= new ControlGroupTransition(Compact, ExpandedActions);
+            var fold = _groupTransition.AnimateAsync(expanded, TimeSpan.FromMilliseconds(300), token);
             var morph = expanded ? _transition.StartAsync(token, true) : _transition.ReverseAsync(token, true);
-            await Task.WhenAll(morph, AnimateHeightAsync(initialHeight, targetHeight, token));
+            await Task.WhenAll(morph, fold, AnimateHeightAsync(initialHeight, targetHeight, token));
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or System.Runtime.InteropServices.COMException or OperationCanceledException)
         { /* Decorative motion must not strand the editor or prevent Confirm/Cancel. */ }
@@ -145,6 +155,7 @@ public sealed partial class QuantityEditor : UserControl
             if (version == _presentationVersion)
             {
                 _heightAnimation?.Stop(); _heightAnimation = null;
+                _groupTransition?.Reset();
                 _transition?.Reset(!expanded);
                 ApplyState(expanded); EditorHost.Height = double.NaN; EditorHost.Clip = null;
                 _animating = false;
